@@ -1,122 +1,117 @@
 import { useState, useEffect } from 'react';
 import api from '../services/api';
-import { FileText, CheckCircle, AlertTriangle, Clock } from 'lucide-react';
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
+import { CheckCircle, Clock, AlertCircle, RefreshCw, MapPin } from 'lucide-react';
 
-export default function Dashboard() {
-  const [stats, setStats] = useState(null);
+export default function AdminDashboard() {
+  const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  const fetchReports = async () => {
+    setLoading(true);
+    try {
+      const response = await api.get('/reports');
+      setReports(response.data);
+    } catch (error) {
+      console.error("Error fetching reports:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    const fetchStats = async () => {
-      try {
-        const response = await api.get('/reports/stats');
-        setStats(response.data);
-      } catch (error) {
-        console.error("Error fetching stats:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchStats();
+    fetchReports();
   }, []);
 
-  if (loading) return <div className="flex h-full items-center justify-center text-blue-600 font-bold">Loading Analytics...</div>;
+  const handleStatusChange = async (id, newStatus) => {
+    try {
+      await api.patch(`/reports/${id}`, { status: newStatus });
+      fetchReports();
+    } catch (error) {
+      console.error("Error updating status:", error);
+    }
+  };
 
-  // Safety check in case there is no data yet
-  if (!stats || !stats.categoryStats) {
-    return <div className="p-8 text-center text-slate-500">No data available. Please submit a report first.</div>;
-  }
+  const getStatusBadge = (status) => {
+    if (status === 'Resolved') return <span className="px-3 py-1 bg-emerald-100 text-emerald-700 rounded-full text-xs font-bold flex items-center gap-1"><CheckCircle size={12}/> Resolved</span>;
+    if (status === 'In Progress') return <span className="px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-xs font-bold flex items-center gap-1"><RefreshCw size={12}/> In Progress</span>;
+    return <span className="px-3 py-1 bg-orange-100 text-orange-700 rounded-full text-xs font-bold flex items-center gap-1"><Clock size={12}/> Pending</span>;
+  };
 
-  const kpis = [
-    { title: 'Total Reports', value: stats.totalReports || 0, icon: FileText, color: 'bg-blue-100 text-blue-600', border: 'border-blue-200' },
-    { title: 'Pending', value: stats.pending || 0, icon: Clock, color: 'bg-orange-100 text-orange-600', border: 'border-orange-200' },
-    { title: 'Resolved', value: stats.resolved || 0, icon: CheckCircle, color: 'bg-emerald-100 text-emerald-600', border: 'border-emerald-200' },
-    { title: 'Critical Issues', value: stats.critical || 0, icon: AlertTriangle, color: 'bg-red-100 text-red-600', border: 'border-red-200' },
-  ];
-
-  const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'];
-
-  const severityData = stats.severityStats.map(item => ({
-    name: item._id,
-    value: item.count
-  }));
-
-  const categoryData = stats.categoryStats.map(item => ({
-    name: item._id,
-    reports: item.count
-  }));
+  // Helper to get image URL (handles local and cloudinary paths)
+  const getImageUrl = (url) => {
+    if (!url) return null;
+    if (url.startsWith('http')) return url;
+    return `http://localhost:5000${url}`; // Fallback for local testing
+  };
 
   return (
-    <div className="max-w-6xl mx-auto space-y-8">
+    <div className="max-w-6xl mx-auto space-y-6">
       <div>
-        <h2 className="text-2xl font-bold text-slate-800">City Overview</h2>
-        <p className="text-slate-500 mt-1">Real-time statistics of infrastructure reports across the city.</p>
+        <h2 className="text-xl md:text-2xl font-bold text-slate-800">Authority Dashboard</h2>
+        <p className="text-sm md:text-base text-slate-500 mt-1">Manage and resolve citizen reports.</p>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        {kpis.map((kpi, index) => {
-          const Icon = kpi.icon;
-          return (
-            <div key={index} className={`bg-white p-6 rounded-2xl shadow-sm border ${kpi.border} hover:shadow-lg hover:-translate-y-1 transition-all duration-300 cursor-default`}>
-              <div className="flex justify-between items-start">
-                <div>
-                  <p className="text-sm font-semibold text-slate-500">{kpi.title}</p>
-                  <p className="text-4xl font-black text-slate-800 mt-2">{kpi.value}</p>
-                </div>
-                <div className={`w-12 h-12 rounded-full flex items-center justify-center ${kpi.color}`}>
-                  <Icon size={24} />
-                </div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Interactive Charts */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        
-        {/* Bar Chart: Reports by Category */}
-        <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
-          <h3 className="text-lg font-bold text-slate-800 mb-6">Reports by Category</h3>
-          <div className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={categoryData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#64748b' }} />
-                <YAxis axisLine={false} tickLine={false} tick={{ fill: '#64748b' }} />
-                <Tooltip cursor={{ fill: '#f1f5f9' }} contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} />
-                <Bar dataKey="reports" fill="#3b82f6" radius={[6, 6, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        {loading ? (
+          <div className="p-12 text-center text-blue-600 font-bold animate-pulse">Loading Reports...</div>
+        ) : reports.length === 0 ? (
+          <div className="p-12 text-center text-slate-500 flex flex-col items-center">
+            <AlertCircle size={48} className="text-slate-300 mb-4" />
+            <p>No reports found in the system.</p>
           </div>
-        </div>
-
-        {/* Pie Chart: Reports by Severity */}
-        <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
-          <h3 className="text-lg font-bold text-slate-800 mb-6">Severity Distribution</h3>
-          <div className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={severityData}
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={60}
-                  outerRadius={100}
-                  paddingAngle={5}
-                  dataKey="value"
-                >
-                  {severityData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                  ))}
-                </Pie>
-                <Tooltip contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} />
-              </PieChart>
-            </ResponsiveContainer>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse min-w-[700px]">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-200">
+                  <th className="px-4 md:px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Photo</th>
+                  <th className="px-4 md:px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Issue Details</th>
+                  <th className="px-4 md:px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Category</th>
+                  <th className="px-4 md:px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Status</th>
+                  <th className="px-4 md:px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {reports.map((report) => {
+                  const imgSrc = getImageUrl(report.imageUrl);
+                  return (
+                    <tr key={report._id} className="hover:bg-slate-50 transition-colors">
+                      <td className="px-4 md:px-6 py-4">
+                        {imgSrc ? (
+                          <img 
+                            src={imgSrc} 
+                            alt="Report" 
+                            className="w-12 h-12 rounded-lg object-cover border border-slate-200 cursor-pointer hover:scale-110 transition-transform"
+                            onClick={() => window.open(imgSrc, '_blank')}
+                          />
+                        ) : (
+                          <div className="w-12 h-12 rounded-lg bg-slate-100 flex items-center justify-center text-slate-400 text-xs">No Img</div>
+                        )}
+                      </td>
+                      <td className="px-4 md:px-6 py-4">
+                        <p className="font-bold text-slate-800">{report.title}</p>
+                        <p className="text-xs text-slate-400">Lat: {report.location.coordinates[1].toFixed(4)}, Lng: {report.location.coordinates[0].toFixed(4)}</p>
+                      </td>
+                      <td className="px-4 md:px-6 py-4 text-sm font-medium text-slate-600">{report.category}</td>
+                      <td className="px-4 md:px-6 py-4">{getStatusBadge(report.status)}</td>
+                      <td className="px-4 md:px-6 py-4 text-right">
+                        <select 
+                          value={report.status}
+                          onChange={(e) => handleStatusChange(report._id, e.target.value)}
+                          className="text-sm bg-white border border-slate-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer hover:border-blue-300"
+                        >
+                          <option value="Pending">Pending</option>
+                          <option value="In Progress">In Progress</option>
+                          <option value="Resolved">Resolved</option>
+                        </select>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
-        </div>
-
+        )}
       </div>
     </div>
   );
