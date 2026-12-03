@@ -25,7 +25,7 @@ export default function AdminDashboard() {
   const handleStatusChange = async (id, newStatus) => {
     try {
       await api.patch(`/reports/${id}`, { status: newStatus });
-      fetchReports(); // Refresh the table
+      fetchReports();
     } catch (error) {
       console.error("Error updating status:", error);
     }
@@ -40,8 +40,8 @@ export default function AdminDashboard() {
   return (
     <div className="max-w-6xl mx-auto space-y-6">
       <div>
-        <h2 className="text-2xl font-bold text-slate-800">Authority Dashboard</h2>
-        <p className="text-slate-500 mt-1">Manage and resolve citizen reports.</p>
+        <h2 className="text-xl md:text-2xl font-bold text-slate-800">Authority Dashboard</h2>
+        <p className="text-sm md:text-base text-slate-500 mt-1">Manage and resolve citizen reports.</p>
       </div>
 
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
@@ -54,38 +54,38 @@ export default function AdminDashboard() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="w-full text-left border-collapse min-w-[700px]">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200">
-                  <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Photo</th>
-                  <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Issue Details</th>
-                  <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Category</th>
-                  <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Severity</th>
-                  <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Status</th>
-                  <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider text-right">Actions</th>
+                  <th className="px-4 md:px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Photo</th>
+                  <th className="px-4 md:px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Issue Details</th>
+                  <th className="px-4 md:px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Category</th>
+                  <th className="px-4 md:px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Severity</th>
+                  <th className="px-4 md:px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Status</th>
+                  <th className="px-4 md:px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {reports.map((report) => (
                   <tr key={report._id} className="hover:bg-slate-50 transition-colors">
-                    <td className="px-6 py-4">
+                    <td className="px-4 md:px-6 py-4">
                       {report.imageUrl ? (
                         <img 
-                          src={`http://localhost:5000${report.imageUrl}`} 
+                          src={report.imageUrl} 
                           alt="Report" 
                           className="w-12 h-12 rounded-lg object-cover border border-slate-200 cursor-pointer hover:scale-110 transition-transform"
-                          onClick={() => window.open(`http://localhost:5000${report.imageUrl}`, '_blank')}
+                          onClick={() => window.open(report.imageUrl, '_blank')}
                         />
                       ) : (
                         <div className="w-12 h-12 rounded-lg bg-slate-100 flex items-center justify-center text-slate-400 text-xs">No Img</div>
                       )}
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="px-4 md:px-6 py-4">
                       <p className="font-bold text-slate-800">{report.title}</p>
                       <p className="text-xs text-slate-400">Lat: {report.location.coordinates[1].toFixed(4)}, Lng: {report.location.coordinates[0].toFixed(4)}</p>
                     </td>
-                    <td className="px-6 py-4 text-sm font-medium text-slate-600">{report.category}</td>
-                    <td className="px-6 py-4">
+                    <td className="px-4 md:px-6 py-4 text-sm font-medium text-slate-600">{report.category}</td>
+                    <td className="px-4 md:px-6 py-4">
                       <span className={`text-xs font-bold px-2 py-1 rounded-md ${
                         report.severity === 'Critical' ? 'text-red-600 bg-red-50' : 
                         report.severity === 'High' ? 'text-orange-600 bg-orange-50' : 
@@ -94,8 +94,8 @@ export default function AdminDashboard() {
                         {report.severity}
                       </span>
                     </td>
-                    <td className="px-6 py-4">{getStatusBadge(report.status)}</td>
-                    <td className="px-6 py-4 text-right">
+                    <td className="px-4 md:px-6 py-4">{getStatusBadge(report.status)}</td>
+                    <td className="px-4 md:px-6 py-4 text-right">
                       <select 
                         value={report.status}
                         onChange={(e) => handleStatusChange(report._id, e.target.value)}
