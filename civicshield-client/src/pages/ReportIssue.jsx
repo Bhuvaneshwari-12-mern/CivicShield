@@ -1,12 +1,27 @@
-import { useState } from 'react';
-import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet';
+import { useState, useEffect } from 'react';
+import { MapContainer, TileLayer, Marker, useMapEvents, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Camera, MapPin, AlertTriangle, CheckCircle2, ShieldAlert } from 'lucide-react';
+import { Camera, MapPin, AlertTriangle, CheckCircle2, Search } from 'lucide-react';
 import api from '../services/api';
 
 function LocationMarker({ position, setPosition }) {
-  useMapEvents({ click(e) { setPosition(e.latlng); } });
+  useMapEvents({
+    click(e) {
+      setPosition(e.latlng);
+    },
+  });
   return position === null ? null : <Marker position={position}></Marker>;
+}
+
+// Component to fly the map to a searched location
+function SearchFlyer({ searchCoords }) {
+  const map = useMap();
+  useEffect(() => {
+    if (searchCoords) {
+      map.flyTo(searchCoords, 16);
+    }
+  }, [searchCoords, map]);
+  return null;
 }
 
 export default function ReportIssue() {
@@ -18,20 +33,40 @@ export default function ReportIssue() {
   const [submitted, setSubmitted] = useState(false);
   const [duplicateWarning, setDuplicateWarning] = useState(false);
   const [error, setError] = useState('');
+  
+  // Search State
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchCoords, setSearchCoords] = useState(null);
+
+  const handleSearch = async (e) => {
+    e.preventDefault();
+    if (!searchQuery) return;
+    try {
+      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${searchQuery}`);
+      const data = await res.json();
+      if (data.length > 0) {
+        setSearchCoords([parseFloat(data[0].lat), parseFloat(data[0].lon)]);
+      } else {
+        alert("Location not found. Please try a different search.");
+      }
+    } catch (error) {
+      console.error("Search error:", error);
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
-    // For testing, we force the same location if no position is clicked
-    const latToSend = position ? position.lat : 12.9716;
-    const lngToSend = position ? position.lng : 77.5946;
+    if (!position) {
+      setError("Please click on the map to select the location.");
+      return;
+    }
 
     const formData = new FormData();
     formData.append('title', title);
     formData.append('category', category);
     formData.append('severity', severity);
-    formData.append('lat', latToSend);
-    formData.append('lng', lngToSend);
+    formData.append('lat', position.lat);
+    formData.append('lng', position.lng);
     if (image) formData.append('image', image);
 
     try {
@@ -39,7 +74,6 @@ export default function ReportIssue() {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
       
-      // Check if the backend found a duplicate
       if (response.data.isDuplicate) {
         setDuplicateWarning(true);
         setTimeout(() => setDuplicateWarning(false), 6000);
@@ -75,10 +109,10 @@ export default function ReportIssue() {
 
       {duplicateWarning && (
         <div className="mb-6 bg-orange-50 text-orange-700 p-4 rounded-2xl flex items-center gap-3 border border-orange-200 animate-fade-in-up">
-          <ShieldAlert size={24} />
+          <AlertTriangle size={24} />
           <div>
             <p className="font-bold">Potential Duplicate Detected!</p>
-            <p className="text-sm">A similar issue was already reported within 50 meters of this location. Your report is saved, but the city may merge it.</p>
+            <p className="text-sm">A similar issue was already reported nearby. Your report is saved.</p>
           </div>
         </div>
       )}
@@ -91,6 +125,8 @@ export default function ReportIssue() {
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        
+        {/* Form */}
         <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
           <form onSubmit={handleSubmit} className="space-y-5">
             <div>
@@ -100,7 +136,7 @@ export default function ReportIssue() {
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-bold text-slate-700 mb-2">Category</label>
-                <select value={category} onChange={(e) => setCategory(e.target.value)} className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none transition-all cursor-pointer">
+                <select value={category} onChange={(e) => setCategory(e.target.value)} className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer">
                   <option value="Road">Road Damage</option>
                   <option value="Drainage">Drainage</option>
                   <option value="Electrical">Streetlight</option>
@@ -109,7 +145,7 @@ export default function ReportIssue() {
               </div>
               <div>
                 <label className="block text-sm font-bold text-slate-700 mb-2">Severity</label>
-                <select value={severity} onChange={(e) => setSeverity(e.target.value)} className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none transition-all cursor-pointer">
+                <select value={severity} onChange={(e) => setSeverity(e.target.value)} className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer">
                   <option value="Low">Low</option>
                   <option value="Medium">Medium</option>
                   <option value="High">High</option>
@@ -129,25 +165,47 @@ export default function ReportIssue() {
             <button type="submit" className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl shadow-lg shadow-blue-500/30 transition-all hover:-translate-y-0.5">Submit Report</button>
           </form>
         </div>
+
+        {/* Map Picker */}
         <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex flex-col">
-          <div className="flex items-center gap-2 mb-4">
-            <MapPin className="text-red-500" />
-            <h3 className="text-lg font-bold text-slate-800">Select Location</h3>
+          
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2">
+              <MapPin className="text-red-500" />
+              <h3 className="text-lg font-bold text-slate-800">Select Location</h3>
+            </div>
           </div>
-          <p className="text-sm text-slate-500 mb-4">Click anywhere on the map to drop a pin.</p>
+          
+          {/* Location Search Bar */}
+          <form onSubmit={handleSearch} className="relative mb-4">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+            <input 
+              type="text" 
+              placeholder="Search your area (e.g., Indiranagar)..." 
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+            />
+          </form>
+
+          <p className="text-xs text-slate-500 mb-3">Search for your area, then click on the exact spot on the map below to drop a pin.</p>
+          
           <div className="flex-1 rounded-xl overflow-hidden border border-slate-200 min-h-[300px]">
             <MapContainer center={[12.9716, 77.5946]} zoom={13} scrollWheelZoom={true}>
               <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+              <SearchFlyer searchCoords={searchCoords} />
               <LocationMarker position={position} setPosition={setPosition} />
             </MapContainer>
           </div>
+
           {position && (
             <div className="mt-4 p-3 bg-blue-50 text-blue-700 rounded-xl border border-blue-100 text-sm font-medium flex items-center gap-2">
               <AlertTriangle size={16} />
-              Location: {position.lat.toFixed(4)}, {position.lng.toFixed(4)}
+              Location selected: {position.lat.toFixed(4)}, {position.lng.toFixed(4)}
             </div>
           )}
         </div>
+
       </div>
     </div>
   );
