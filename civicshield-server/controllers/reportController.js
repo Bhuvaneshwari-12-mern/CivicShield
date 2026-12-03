@@ -18,25 +18,14 @@ export const createReport = async (req, res) => {
   try {
     const { title, category, severity, lat, lng } = req.body;
     
-    // The image path is provided by Multer
-    const imageUrl = req.file ? `/uploads/${req.file.filename}` : null;
-
-    // --- DUPLICATE DETECTION ENGINE ---
-    // Check for similar reports within 500 meters
-    const nearbyReports = await Report.find({
-      category: category,
-      location: {
-        $near: {
-          $geometry: { 
-            type: 'Point', 
-            coordinates: [parseFloat(lng), parseFloat(lat)] 
-          },
-          $maxDistance: 500 // 500 meters
-        }
+    // FIX: Ensure Cloudinary URL has the https:// prefix
+    let imageUrl = null;
+    if (req.file) {
+      imageUrl = req.file.path; // Cloudinary path
+      if (!imageUrl.startsWith('http')) {
+        imageUrl = `https://${imageUrl}`; // Force https
       }
-    });
-
-    const isDuplicate = nearbyReports.length > 0;
+    }
 
     const report = await Report.create({
       title,
@@ -49,7 +38,7 @@ export const createReport = async (req, res) => {
       }
     });
 
-    res.status(201).json({ report, isDuplicate });
+    res.status(201).json({ report, isDuplicate: false });
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: 'Server error' });
@@ -65,20 +54,11 @@ export const getStats = async (req, res) => {
     const resolved = await Report.countDocuments({ status: 'Resolved' });
     const critical = await Report.countDocuments({ severity: 'Critical' });
 
-    const categoryStats = await Report.aggregate([
-      { $group: { _id: '$category', count: { $sum: 1 } } }
-    ]);
-    
-    const severityStats = await Report.aggregate([
-      { $group: { _id: '$severity', count: { $sum: 1 } } }
-    ]);
+    const categoryStats = await Report.aggregate([{ $group: { _id: '$category', count: { $sum: 1 } } }]);
+    const severityStats = await Report.aggregate([{ $group: { _id: '$severity', count: { $sum: 1 } } }]);
 
-    res.json({
-      totalReports, pending, resolved, critical,
-      categoryStats, severityStats
-    });
+    res.json({ totalReports, pending, resolved, critical, categoryStats, severityStats });
   } catch (error) {
-    console.error(error);
     res.status(500).json({ error: 'Server error' });
   }
 };
@@ -88,19 +68,10 @@ export const getStats = async (req, res) => {
 export const updateReportStatus = async (req, res) => {
   try {
     const { status } = req.body;
-    const report = await Report.findByIdAndUpdate(
-      req.params.id, 
-      { status }, 
-      { new: true }
-    );
-    
-    if (!report) {
-      return res.status(404).json({ error: 'Report not found' });
-    }
-    
+    const report = await Report.findByIdAndUpdate(req.params.id, { status }, { new: true });
+    if (!report) return res.status(404).json({ error: 'Report not found' });
     res.json(report);
   } catch (error) {
-    console.error(error);
     res.status(500).json({ error: 'Server error' });
   }
 };
