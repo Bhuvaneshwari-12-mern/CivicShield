@@ -4,6 +4,31 @@ import 'leaflet/dist/leaflet.css';
 import { Camera, MapPin, AlertTriangle, CheckCircle2, Search } from 'lucide-react';
 import api from '../services/api';
 
+// Helper to compress image before upload
+const compressImage = (file) => {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.readAsDataURL(file);
+    reader.onload = (event) => {
+      const img = new Image();
+      img.src = event.target.result;
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const MAX_WIDTH = 800;
+        const scaleSize = MAX_WIDTH / img.width;
+        canvas.width = MAX_WIDTH;
+        canvas.height = img.height * scaleSize;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob((blob) => {
+          const newFile = new File([blob], file.name, { type: 'image/jpeg' });
+          resolve(newFile);
+        }, 'image/jpeg', 0.7);
+      };
+    };
+  });
+};
+
 function LocationMarker({ position, setPosition }) {
   useMapEvents({
     click(e) {
@@ -13,7 +38,6 @@ function LocationMarker({ position, setPosition }) {
   return position === null ? null : <Marker position={position}></Marker>;
 }
 
-// Component to fly the map to a searched location
 function SearchFlyer({ searchCoords }) {
   const map = useMap();
   useEffect(() => {
@@ -33,10 +57,9 @@ export default function ReportIssue() {
   const [submitted, setSubmitted] = useState(false);
   const [duplicateWarning, setDuplicateWarning] = useState(false);
   const [error, setError] = useState('');
-  
-  // Search State
   const [searchQuery, setSearchQuery] = useState('');
   const [searchCoords, setSearchCoords] = useState(null);
+  const [uploading, setUploading] = useState(false);
 
   const handleSearch = async (e) => {
     e.preventDefault();
@@ -61,13 +84,20 @@ export default function ReportIssue() {
       return;
     }
 
+    setUploading(true);
+    setError('');
+
     const formData = new FormData();
     formData.append('title', title);
     formData.append('category', category);
     formData.append('severity', severity);
     formData.append('lat', position.lat);
     formData.append('lng', position.lng);
-    if (image) formData.append('image', image);
+    
+    if (image) {
+      const compressedImage = await compressImage(image);
+      formData.append('image', compressedImage);
+    }
 
     try {
       const response = await api.post('/reports', formData, {
@@ -82,14 +112,15 @@ export default function ReportIssue() {
         setTimeout(() => setSubmitted(false), 3000);
       }
       
-      setError('');
       setTitle('');
       setPosition(null);
       setImage(null);
       
     } catch (error) {
       console.error("Error submitting report:", error);
-      setError("Failed to submit. Make sure backend is running.");
+      setError("Failed to submit. Please try a smaller image or check your connection.");
+    } finally {
+      setUploading(false);
     }
   };
 
@@ -159,16 +190,17 @@ export default function ReportIssue() {
                 <input type="file" accept="image/*" onChange={(e) => setImage(e.target.files[0])} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
                 <Camera size={32} className="mb-2 text-blue-500" />
                 <span className="text-sm font-medium">{image ? image.name : "Click to upload an image"}</span>
-                <span className="text-xs mt-1">JPG, PNG up to 5MB</span>
+                <span className="text-xs mt-1">JPG, PNG up to 20MB</span>
               </div>
             </div>
-            <button type="submit" className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl shadow-lg shadow-blue-500/30 transition-all hover:-translate-y-0.5">Submit Report</button>
+            <button type="submit" disabled={uploading} className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl shadow-lg shadow-blue-500/30 transition-all hover:-translate-y-0.5 disabled:opacity-50">
+              {uploading ? 'Uploading...' : 'Submit Report'}
+            </button>
           </form>
         </div>
 
         {/* Map Picker */}
         <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex flex-col">
-          
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
               <MapPin className="text-red-500" />
@@ -176,7 +208,6 @@ export default function ReportIssue() {
             </div>
           </div>
           
-          {/* Location Search Bar */}
           <form onSubmit={handleSearch} className="relative mb-4">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
             <input 
