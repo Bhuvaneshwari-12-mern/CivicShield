@@ -11,6 +11,7 @@ import MyReports from './pages/MyReports';
 
 const ProtectedRoute = ({ children }) => {
   const { user } = useAuth();
+  // If there is no user, redirect to login
   return user ? children : <Navigate to="/login" />;
 };
 
@@ -22,6 +23,7 @@ function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           
+          {/* ALL these routes require a logged-in user */}
           <Route path="/" element={
             <ProtectedRoute>
               <Layout />
