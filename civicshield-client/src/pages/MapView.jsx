@@ -45,12 +45,10 @@ export default function MapView() {
     fetchReports();
   }, []);
 
-  // Filter reports by category
   const filteredReports = reports.filter(report => 
     filter === 'All' || report.category === filter
   );
 
-  // Simple search function using OpenStreetMap Nominatim API
   const handleSearch = async (e) => {
     e.preventDefault();
     if (!searchQuery) return;
@@ -70,33 +68,34 @@ export default function MapView() {
   return (
     <div className="h-[calc(100vh-8rem)] flex flex-col space-y-4">
       
-      {/* Header & Filters */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+      {/* Header & Controls */}
+      <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 space-y-4">
         <div>
           <h2 className="text-xl font-bold text-slate-800">Live Infrastructure Map</h2>
-          <p className="text-sm text-slate-500 mt-1">View and track reported issues across the city.</p>
+          <p className="text-sm text-slate-500 mt-1">View and track reported issues.</p>
         </div>
         
-        <div className="flex flex-col md:flex-row gap-3 w-full md:w-auto">
+        {/* Search & Filter Row */}
+        <div className="flex flex-col sm:flex-row gap-3">
           {/* Search Bar */}
-          <form onSubmit={handleSearch} className="relative flex-1 md:w-64">
+          <form onSubmit={handleSearch} className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
             <input 
               type="text" 
               placeholder="Search city or area..." 
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+              className="w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none"
             />
           </form>
 
           {/* Filter */}
           <div className="flex items-center gap-2">
-            <Filter size={18} className="text-slate-400" />
+            <Filter size={18} className="text-slate-400 hidden sm:block" />
             <select 
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
-              className="px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer"
+              className="w-full sm:w-auto px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer"
             >
               <option value="All">All Categories</option>
               <option value="Road">Road Damage</option>
@@ -108,7 +107,7 @@ export default function MapView() {
       </div>
 
       {/* Map Container */}
-      <div className="flex-1 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden relative z-10">
+      <div className="flex-1 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden relative z-10 min-h-[400px]">
         {loading ? (
           <div className="absolute inset-0 flex items-center justify-center bg-slate-50 z-20">
             <Loader2 className="animate-spin text-blue-600" size={40} />
